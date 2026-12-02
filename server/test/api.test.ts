@@ -99,6 +99,13 @@ describe('api', () => {
     expect(ok.totals[0].amount).toBeGreaterThanOrEqual(ok.totals[1].amount);
   });
 
+  it('rejects ranges older than Cost Explorer retention (13 months)', async () => {
+    const { get } = await setup();
+    expect((await get('/api/explorer?by=SERVICE&start=2025-10-01&end=2025-12-01')).status).toBe(400);
+    expect((await get('/api/environments?month=2025-10')).status).toBe(400);
+    expect((await get('/api/environments?month=2025-11')).status).toBe(200);
+  });
+
   it('refresh is throttled to once per 10 minutes', async () => {
     const { get, nowMs } = await setup();
     expect((await get('/api/refresh', { method: 'POST' })).status).toBe(202);

@@ -35,11 +35,17 @@ describe('projectMonthEnd', () => {
   it('first day of month with no data -> zeros, never NaN', () => {
     expect(projectMonthEnd([], new Date('2026-12-01T08:00:00Z'))).toEqual({ mtd: 0, projected: 0, daysUsed: 0 });
   });
-  it('ignores today partial data and other months in input', () => {
-    const input = [{ date: '2026-11-30', amount: 999 }, ...days(1, 2, 10), { date: '2026-12-03', amount: 5 }];
+  it('ignores today partial data; mtd only counts this month but the average window spans months', () => {
+    const input = [{ date: '2026-11-30', amount: 40 }, ...days(1, 2, 10), { date: '2026-12-03', amount: 5 }];
     const r = projectMonthEnd(input, new Date('2026-12-03T10:00:00Z'));
     expect(r.mtd).toBe(20);
-    expect(r.projected).toBe(20 + 10 * 29);
+    expect(r.projected).toBe(20 + 20 * 29);
+    expect(r.daysUsed).toBe(3);
+  });
+  it('day 1 of the month projects from the previous month last 7 days', () => {
+    const nov = Array.from({ length: 10 }, (_, i) => ({ date: `2026-11-${21 + i}`, amount: 100 }));
+    const r = projectMonthEnd(nov, new Date('2026-12-01T08:00:00Z'));
+    expect(r).toEqual({ mtd: 0, projected: 3100, daysUsed: 7 });
   });
 });
 

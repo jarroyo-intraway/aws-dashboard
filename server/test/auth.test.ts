@@ -94,3 +94,19 @@ describe('auth routes', () => {
     expect(res.headers.get('set-cookie')).toMatch(/session=;.*Max-Age=0/i);
   });
 });
+
+describe('review fixes: client ip', () => {
+  it('uses the rightmost x-forwarded-for hop (added by the proxy), not the spoofable leftmost', async () => {
+    const app = mkApp();
+    for (let i = 0; i < 5; i++) await login(app, 'admin', 'mal', '1.1.1.1');
+    expect((await login(app, 'admin', 's3creta', `9.9.9.${7}, 1.1.1.1`)).status).toBe(429);
+  });
+  it('limiter forgets expired IPs so spoofed IPs cannot grow memory forever', () => {
+    let t = 0;
+    const l = createLoginLimiter({ max: 5, windowMs: 1000, now: () => t });
+    for (let i = 0; i < 50; i++) l.hit(`ip${i}`);
+    t = 5000;
+    l.hit('fresh');
+    expect(l.size()).toBe(1);
+  });
+});

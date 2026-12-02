@@ -20,6 +20,9 @@ const sumGroups = (points: { groups: Slice[] }[]): Slice[] => {
   return [...m].map(([key, amount]) => ({ key, amount: Math.round(amount * 100) / 100 })).sort((a, b) => b.amount - a.amount);
 };
 
+/** Cost Explorer guarda ~13 meses: no se aceptan fechas anteriores (consumen presupuesto y fallan). */
+const minDate = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 13, 1)).toISOString().slice(0, 10);
+
 const isDate = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 function monthRange(month: string | undefined, now: Date): DateRange | null {
@@ -29,7 +32,7 @@ function monthRange(month: string | undefined, now: Date): DateRange | null {
   const start = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
   const next = new Date(Date.UTC(Number(m[1]), Number(m[2]), 1));
   const tomorrow = ranges(now).mtd.end;
-  if (start.toISOString().slice(0, 10) >= tomorrow) return null;
+  if (start.toISOString().slice(0, 10) >= tomorrow || start.toISOString().slice(0, 10) < minDate(now)) return null;
   const end = next.toISOString().slice(0, 10);
   return { start: start.toISOString().slice(0, 10), end: end < tomorrow ? end : tomorrow };
 }
@@ -153,6 +156,7 @@ export function apiRoutes({ source, cache, budget, now }: Deps) {
     const g = (c.req.query('granularity') ?? 'MONTHLY') as Granularity;
     if (!by) return c.json({ error: 'Dimensión no permitida' }, 400);
     if (!isDate(start) || !isDate(end) || start >= end) return c.json({ error: 'Rango de fechas inválido' }, 400);
+    if (start < minDate(now())) return c.json({ error: 'AWS solo conserva los últimos 13 meses de costos' }, 400);
     if ((Date.parse(end) - Date.parse(start)) / 86_400_000 > MAX_EXPLORER_DAYS) return c.json({ error: 'El rango máximo es de 13 meses' }, 400);
     if (g !== 'MONTHLY' && g !== 'DAILY') return c.json({ error: 'Granularidad inválida' }, 400);
     const series = await settle(source.groupBy({ start, end }, by, g));

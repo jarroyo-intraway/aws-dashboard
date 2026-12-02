@@ -5,8 +5,12 @@ import { parseUsers, verifyUser } from './users.js';
 import { createLoginLimiter, type LoginLimiter } from './rateLimit.js';
 import { signSession, requireAuth, SESSION_COOKIE, SESSION_TTL_SECONDS, type AuthEnv } from './session.js';
 
+/**
+ * IP del cliente: el último salto de X-Forwarded-For es el que agrega el proxy de Railway;
+ * los anteriores los controla el cliente y no sirven para limitar intentos.
+ */
 export function clientIp(header: string | undefined): string {
-  return header?.split(',')[0]?.trim() || 'unknown';
+  return header?.split(',').at(-1)?.trim() || 'unknown';
 }
 
 export function authRoutes(config: Config, limiter: LoginLimiter = createLoginLimiter({ max: 5, windowMs: 15 * 60_000 })) {

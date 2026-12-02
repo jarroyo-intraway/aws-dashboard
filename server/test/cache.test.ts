@@ -60,6 +60,28 @@ describe('cache', () => {
   });
 });
 
+describe('review fixes: cache freshness and eviction', () => {
+  it('oldestFetchedAt ignores expired and invalidated entries', async () => {
+    let t = 0;
+    const c = createCache({ now: () => t });
+    await c.get('old', 100, async () => 1);
+    t = 50;
+    await c.get('new', 1000, async () => 2);
+    t = 150; // 'old' ya venció
+    expect(c.oldestFetchedAt()).toBe(50);
+    c.invalidateAll();
+    expect(c.oldestFetchedAt()).toBeNull();
+  });
+  it('evicts entries older than twice their ttl', async () => {
+    let t = 0;
+    const c = createCache({ now: () => t });
+    await c.get('a', 100, async () => 1);
+    t = 250;
+    await c.get('b', 100, async () => 2);
+    expect(c.size()).toBe(1);
+  });
+});
+
 describe('budget', () => {
   it('allows 300 per UTC day then refuses, resets next day', () => {
     let t = Date.UTC(2026, 11, 2, 10);
