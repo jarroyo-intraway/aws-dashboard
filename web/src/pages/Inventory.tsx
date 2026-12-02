@@ -26,11 +26,12 @@ const ec2Columns: Column<Ec2Item>[] = [
   {
     key: 'rec',
     header: 'Sugerencia',
+    className: 'whitespace-nowrap',
     render: (r) =>
       r.recommendedType && r.recommendedType !== r.type ? (
         <span className="text-sm">
           Pasar a <span className="tnum font-medium">{r.recommendedType}</span>
-          {r.monthlySavings ? <span className="text-ok"> · ahorra {formatUSD(r.monthlySavings)}/mes</span> : null}
+          {r.monthlySavings ? <span className="block text-xs text-ok">Ahorra {formatUSD(r.monthlySavings)}/mes</span> : null}
         </span>
       ) : (
         <span className="text-muted">—</span>

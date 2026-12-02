@@ -49,7 +49,9 @@ const daysIn = (r: DateRange) => {
   return out;
 };
 const monthAmount = (date: string) => {
-  const idx = (Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7))) % MONTHLY_BASE.length;
+  // MONTHLY_BASE[0] = dic 2025; meses posteriores al último valor repiten el último.
+  const since = (Number(date.slice(0, 4)) - 2025) * 12 + Number(date.slice(5, 7)) - 12;
+  const idx = Math.min(MONTHLY_BASE.length - 1, Math.max(0, since));
   return MONTHLY_BASE[idx] * (0.97 + hash(date) * 0.06);
 };
 const dayAmount = (date: string) => (monthAmount(date.slice(0, 7) + '-01') / 30) * (0.85 + hash(date) * 0.3);
