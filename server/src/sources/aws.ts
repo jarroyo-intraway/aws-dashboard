@@ -4,6 +4,7 @@ import {
   GetSavingsPlansUtilizationCommand,
   GetSavingsPlansCoverageCommand,
   GetRightsizingRecommendationCommand,
+  GetCostForecastCommand,
   type GetCostAndUsageCommandInput,
   type ResultByTime,
 } from '@aws-sdk/client-cost-explorer';
@@ -19,7 +20,8 @@ import { resolveEnvironment, UNTAGGED } from '../domain/environments.js';
 import type { DataSource, DateRange, Granularity, GroupKey, GroupedPoint, Point, Slice, Ec2Item, EbsItem, IdleItem } from './types.js';
 
 const HOUR = 3_600_000;
-export const CE_TTL = 6 * HOUR;
+/** 12 h: coincide con la actualización automática por defecto y reduce llamadas facturables. */
+export const CE_TTL = 12 * HOUR;
 export const CO_TTL = 12 * HOUR;
 const METRIC = 'UnblendedCost';
 
@@ -174,7 +176,21 @@ export function createAwsSource({ ce, co, cache, budget }: AwsSourceDeps): DataS
           utilizationPct: num(u.Total?.Utilization?.UtilizationPercentage),
           netSavings: round2(num(u.Total?.Savings?.NetSavings)),
           coveragePct: round2(num(c.SavingsPlansCoverages?.[0]?.Coverage?.CoveragePercentage)),
+          onDemandCost: round2(num(c.SavingsPlansCoverages?.[0]?.Coverage?.OnDemandCost)),
         };
+      }),
+
+    forecast: (range) =>
+      cached(`forecast:${range.start}:${range.end}`, CE_TTL, async () => {
+        const r = await ceSend<any>(
+          new GetCostForecastCommand({ TimePeriod: { Start: range.start, End: range.end }, Metric: 'UNBLENDED_COST', Granularity: 'MONTHLY', PredictionIntervalLevel: 80 }),
+        );
+        return (r.ForecastResultsByTime ?? []).map((f: any) => ({
+          date: `${String(f.TimePeriod?.Start ?? '').slice(0, 7)}-01`,
+          mean: round2(num(f.MeanValue)),
+          low: round2(num(f.PredictionIntervalLowerBound)),
+          high: round2(num(f.PredictionIntervalUpperBound)),
+        }));
       }),
 
     rightsizing: () =>

@@ -13,7 +13,8 @@ export interface Ec2Item {
 }
 export interface EbsItem { id: string; type: string; sizeGiB: number; finding: string; monthlySavings?: Money }
 export interface IdleItem { id: string; resourceType: string; finding: string; description: string; monthlySavings: Money }
-export interface SavingsPlansInfo { utilizationPct: number; netSavings: Money; coveragePct: number }
+export interface SavingsPlansInfo { utilizationPct: number; netSavings: Money; coveragePct: number; onDemandCost: Money }
+export interface ForecastPoint { date: string; mean: Money; low: Money; high: Money }
 export interface RightsizingInfo { count: number; monthlySavings: Money }
 
 export interface DataSource {
@@ -25,6 +26,8 @@ export interface DataSource {
   /** Top servicios por ambiente normalizado, sumando todo el rango. */
   environmentServices(range: DateRange): Promise<Record<string, Slice[]>>;
   savingsPlans(range: DateRange): Promise<SavingsPlansInfo>;
+  /** Pronóstico mensual de AWS (intervalo 80 %); el primer mes puede ser parcial. */
+  forecast(range: DateRange): Promise<ForecastPoint[]>;
   rightsizing(): Promise<RightsizingInfo>;
   ec2(): Promise<Ec2Item[]>;
   ebs(): Promise<EbsItem[]>;

@@ -1,6 +1,6 @@
-import type { GroupedPoint, Money, Point } from '../sources/types.js';
+import type { ForecastPoint, GroupedPoint, Money, Point } from '../sources/types.js';
 
-export interface ForecastPoint { date: string; mean: Money; low: Money; high: Money }
+export type { ForecastPoint };
 export interface Riser { service: string; first: Money; last: Money; delta: Money; deltaPct: number | null }
 export interface Opportunity { id: string; title: string; detail: string; monthly: Money; effort: 'baja' | 'media' | 'alta' }
 

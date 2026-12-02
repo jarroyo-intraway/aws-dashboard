@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import { loadConfig } from '../src/config.js';
 import { createApp } from '../src/app.js';
 import { createDemoSource } from '../src/sources/demo.js';
+import { createDemoInventory } from '../src/sources/demoInventory.js';
+import type { InventorySource } from '../src/sources/types.js';
 import { createCache } from '../src/cache/cache.js';
 import { createBudget } from '../src/cache/budget.js';
 import type { DataSource } from '../src/sources/types.js';
@@ -10,11 +12,11 @@ import type { DataSource } from '../src/sources/types.js';
 const hash = bcrypt.hashSync('pw', 4);
 const NOW = new Date('2026-12-10T12:00:00Z');
 
-async function setup(source: DataSource = createDemoSource(), nowMs = { t: NOW.getTime() }) {
+async function setup(source: DataSource = createDemoSource(), nowMs = { t: NOW.getTime() }, inventory: InventorySource = createDemoInventory()) {
   const cache = createCache({ now: () => nowMs.t });
   const app = createApp({
     config: { ...loadConfig({}), users: `admin:${hash}` },
-    source, cache, budget: createBudget({ limit: 300 }),
+    source, inventory, cache, budget: createBudget({ limit: 300 }),
     now: () => new Date(nowMs.t),
   });
   const res = await app.request('/api/auth/login', {
@@ -123,5 +125,46 @@ describe('api', () => {
     expect(m).toMatchObject({ demo: true, budgetUsed: 0, budgetLimit: 300, budgetExceeded: false });
     expect(m).toHaveProperty('fetchedAt');
     expect(m).toHaveProperty('canRefreshAt');
+  });
+});
+
+describe('api v2', () => {
+  it('cleanup returns findings, total, script and claude prompt', async () => {
+    const body = await (await (await setup()).get('/api/cleanup')).json();
+    expect(body.findings.data.length).toBeGreaterThan(5);
+    const kinds = new Set(body.findings.data.map((f: { kind: string }) => f.kind));
+    for (const k of ['eip', 'volume', 'instance', 'snapshot', 'loadBalancer']) expect(kinds.has(k), k).toBe(true);
+    expect(body.totalMonthly).toBeCloseTo(body.findings.data.reduce((s: number, f: { monthlyCost: number }) => s + f.monthlyCost, 0), 2);
+    expect(body.script).toMatch(/^#!\/usr\/bin\/env bash/);
+    expect(body.prompt).toMatch(/confirmación/);
+    expect(body.warnings).toEqual([]);
+  });
+
+  it('cleanup degrades when one inventory call fails', async () => {
+    const inv = { ...createDemoInventory(), loadBalancers: async () => { throw new Error('AccessDenied'); } };
+    const body = await (await (await setup(createDemoSource(), { t: NOW.getTime() }, inv)).get('/api/cleanup')).json();
+    expect(body.findings.data.some((f: { kind: string }) => f.kind === 'eip')).toBe(true);
+    expect(body.findings.data.some((f: { kind: string }) => f.kind === 'loadBalancer')).toBe(false);
+    expect(body.warnings).toEqual(['Load balancers']);
+  });
+
+  it('insights returns forecast (aws), history, risers and opportunities', async () => {
+    const body = await (await (await setup()).get('/api/insights')).json();
+    expect(body.forecast.data.source).toBe('aws');
+    expect(body.forecast.data.months).toHaveLength(4);
+    expect(body.forecast.data.months[0].date).toBe('2026-12-01');
+    expect(body.history.data.length).toBe(12);
+    expect(body.risers.data.length).toBeGreaterThan(0);
+    expect(body.opportunities.data[0].id).toBeDefined();
+    expect(body.opportunities.data.some((o: { id: string }) => o.id === 'waste')).toBe(true);
+  });
+
+  it('insights falls back to own linear forecast when AWS forecast fails', async () => {
+    const demo = createDemoSource();
+    const src: DataSource = { ...demo, forecast: async () => { throw new Error('AccessDenied'); } };
+    const body = await (await (await setup(src)).get('/api/insights')).json();
+    expect(body.forecast.data.source).toBe('propia');
+    expect(body.forecast.data.months).toHaveLength(4);
+    expect(body.forecast.data.months[0].date).toBe('2026-12-01');
   });
 });

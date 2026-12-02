@@ -125,7 +125,12 @@ export function createDemoSource(): DataSource {
         split(total, SHARES.ENV, 'env').map((e) => [e.key, split(e.amount, SHARES.SERVICE, e.key).slice(0, 8)]),
       );
     },
-    savingsPlans: async () => ({ utilizationPct: 100, netSavings: 414.58, coveragePct: 80.89 }),
+    savingsPlans: async () => ({ utilizationPct: 100, netSavings: 414.58, coveragePct: 80.89, onDemandCost: 328.84 }),
+    forecast: async (r) =>
+      monthStarts(r).map((date) => {
+        const mean = round2(monthAmount(date) * coverage(date, r));
+        return { date, mean, low: round2(mean * 0.92), high: round2(mean * 1.08) };
+      }),
     rightsizing: async () => ({ count: 2, monthlySavings: 45.26 }),
     ec2: async () => EC2,
     ebs: async () => EBS,
