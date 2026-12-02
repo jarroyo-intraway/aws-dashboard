@@ -35,7 +35,7 @@ y se verifica en vivo cuando haya claves nuevas.
    de regresión lineal propia; servicios que más crecen (últimos 3 meses completos); plan de ahorro
    priorizado (desperdicio, gp2→gp3, Savings Plans, etiquetado) con total potencial y un resumen ejecutivo.
 4. **Chat IA**: panel flotante en todas las páginas. Groq (API compatible con OpenAI), modelo
-   `llama-3.3-70b-versatile`. En cada pregunta el servidor adjunta una instantánea compacta del tablero
+   `openai/gpt-oss-120b` (llama-3.3-70b se apagó en ago-2026). En cada pregunta el servidor adjunta una instantánea compacta del tablero
    (enfoque A). Variables `GROQ_API_KEY` (o `LLM_API_KEY`), `LLM_BASE_URL`, `LLM_MODEL` para cambiar de
    proveedor sin tocar código.
 

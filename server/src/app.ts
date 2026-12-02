@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Config } from './config.js';
 import type { DataSource, InventorySource } from './sources/types.js';
 import { actionRoutes } from './api/actionRoutes.js';
+import { chatRoutes } from './ai/chatRoutes.js';
 import { createDemoInventory } from './sources/demoInventory.js';
 import { authRoutes } from './auth/routes.js';
 import { createCache, type Cache } from './cache/cache.js';
@@ -17,6 +18,7 @@ export interface AppDeps {
   cache?: Cache;
   budget?: Budget;
   now?: () => Date;
+  fetch?: typeof fetch;
 }
 
 export function createApp(deps: AppDeps): Hono {
@@ -35,6 +37,13 @@ export function createApp(deps: AppDeps): Hono {
     }),
   );
   api.route('/', actionRoutes({ source: deps.source, inventory: deps.inventory ?? createDemoInventory(), now: deps.now ?? (() => new Date()) }));
+  // El chat arma su contexto consultando las mismas rutas internas (misma caché, misma sesión).
+  const internal = (cookie: string) => async (path: string) => {
+    const res = await api.request(path, { headers: { cookie } });
+    if (!res.ok) throw new Error(`${path} ${res.status}`);
+    return res.json();
+  };
+  api.route('/', chatRoutes({ llm: deps.config.llm, fetch: deps.fetch, internal, now: deps.now ?? (() => new Date()) }));
   app.route('/api', api);
   return app;
 }
