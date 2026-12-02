@@ -34,7 +34,8 @@ describe('api', () => {
   it('overview returns all sections with data', async () => {
     const { get } = await setup();
     const body = await (await get('/api/overview')).json();
-    for (const k of ['kpis', 'monthly', 'daily', 'topServices']) expect(body[k].data, k).toBeDefined();
+    for (const k of ['kpis', 'monthly', 'daily', 'topServices', 'envMtd']) expect(body[k].data, k).toBeDefined();
+    expect(body.envMtd.data.map((s: { key: string }) => s.key)).toContain('QA');
     expect(body.monthly.data).toHaveLength(13);
     expect(body.daily.data).toHaveLength(31);
     expect(body.kpis.data.projected).toBeGreaterThan(body.kpis.data.mtd);

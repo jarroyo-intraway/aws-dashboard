@@ -71,12 +71,13 @@ export function apiRoutes({ source, cache, budget, now }: Deps) {
     const rg = ranges(today);
     const monthlyP = source.monthly(rg.last12Months);
     const dailyP = source.daily(rg.last30Days);
-    const [monthly, daily, services, sp, idle] = await Promise.all([
+    const [monthly, daily, services, sp, idle, envMtd] = await Promise.all([
       settle(monthlyP),
       settle(dailyP),
       settle(source.groupBy(rg.mtd, { type: 'DIMENSION', key: 'SERVICE' })),
       settle(source.savingsPlans(rg.prevMonth)),
       settle(source.idle()),
+      settle(source.environmentCosts(rg.mtd, 'MONTHLY').then(sumGroups)),
     ]);
     const kpis = await settle(
       (async () => {
@@ -100,6 +101,7 @@ export function apiRoutes({ source, cache, budget, now }: Deps) {
       monthly,
       daily,
       topServices: services.error ? services : { data: sumGroups(services.data ?? []).slice(0, 8) },
+      envMtd,
     });
   });
 

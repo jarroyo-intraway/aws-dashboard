@@ -10,7 +10,7 @@ export interface IdleItem { id: string; resourceType: string; finding: string; d
 
 export interface Meta { demo: boolean; fetchedAt: number | null; budgetUsed: number; budgetLimit: number; budgetExceeded: boolean; canRefreshAt: number }
 export interface Kpis { mtd: Money; prevMonth: Money; projected: Money; deltaPct: number | null; spSavings: Money | null; idleSavings: Money | null }
-export interface OverviewResponse { kpis: Section<Kpis>; monthly: Section<Point[]>; daily: Section<Point[]>; topServices: Section<Slice[]> }
+export interface OverviewResponse { kpis: Section<Kpis>; monthly: Section<Point[]>; daily: Section<Point[]>; topServices: Section<Slice[]>; envMtd: Section<Slice[]> }
 export interface EnvironmentsResponse { month: string; trend: Section<GroupedPoint[]>; byProject: Section<Slice[]>; byOwner: Section<Slice[]>; servicesByEnv: Section<Record<string, Slice[]>> }
 export interface InventoryResponse { ec2: Section<Ec2Item[]>; ebs: Section<EbsItem[]>; instanceTypes: Section<Slice[]> }
 export interface OptimizationResponse {

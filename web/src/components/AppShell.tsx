@@ -70,7 +70,7 @@ function DataFreshness() {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       {m?.demo && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">Demo</span>}
       {m?.budgetExceeded && <span className="text-accent">Tope diario de consultas alcanzado: mostrando datos guardados</span>}
-      <span className="text-muted">{m?.fetchedAt ? `Datos de AWS ${relativeTime(m.fetchedAt, now)}` : 'Consultando AWS…'}</span>
+      <span className="text-muted">{m?.demo ? 'Datos de ejemplo, sin conexión a AWS' : m?.fetchedAt ? `Datos de AWS ${relativeTime(m.fetchedAt, now)}` : 'Consultando AWS…'}</span>
       <button
         type="button"
         onClick={() => refresh.mutate()}

@@ -33,3 +33,20 @@ export function dayLabel(date: string): string {
   const d = new Date(`${date}T12:00:00Z`);
   return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d).replace('.', '');
 }
+
+/** Nombres de servicio más cortos para gráficos ("Amazon Simple Storage Service" → "Simple Storage Service (S3)"). */
+const SERVICE_ALIASES: Record<string, string> = {
+  'Amazon Simple Storage Service': 'S3',
+  'Amazon Elastic Compute Cloud - Compute': 'EC2 (cómputo)',
+  'EC2 - Other': 'EC2 (otros: EBS, NAT, IPs)',
+  'Amazon Elastic Load Balancing': 'Load Balancers',
+  'Amazon Virtual Private Cloud': 'VPC',
+  'Amazon Relational Database Service': 'RDS',
+  'Amazon Elastic Container Service for Kubernetes': 'EKS',
+  'Savings Plans for AWS Compute usage': 'Savings Plans',
+  'Amazon CloudWatch': 'CloudWatch',
+  'AWS WAF': 'WAF',
+};
+export function shortService(name: string): string {
+  return SERVICE_ALIASES[name] ?? name.replace(/^(Amazon|AWS)\s+/, '').replace(/\s*\(Amazon Bedrock Edition\)/, ' (Bedrock)');
+}
