@@ -22,6 +22,8 @@ export interface DataSource {
   daily(range: DateRange): Promise<Point[]>;
   groupBy(range: DateRange, by: GroupKey, granularity?: Granularity): Promise<GroupedPoint[]>;
   environmentCosts(range: DateRange, granularity: Granularity): Promise<GroupedPoint[]>;
+  /** Top servicios por ambiente normalizado, sumando todo el rango. */
+  environmentServices(range: DateRange): Promise<Record<string, Slice[]>>;
   savingsPlans(range: DateRange): Promise<SavingsPlansInfo>;
   rightsizing(): Promise<RightsizingInfo>;
   ec2(): Promise<Ec2Item[]>;

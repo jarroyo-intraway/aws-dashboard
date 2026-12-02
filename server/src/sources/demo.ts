@@ -54,9 +54,19 @@ const monthAmount = (date: string) => {
 };
 const dayAmount = (date: string) => (monthAmount(date.slice(0, 7) + '-01') / 30) * (0.85 + hash(date) * 0.3);
 
+/** Fracción del mes cubierta por el rango (el mes en curso es parcial). */
+function coverage(monthStart: string, r: DateRange): number {
+  const next = new Date(`${monthStart}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const end = next.toISOString().slice(0, 10) < r.end ? next.toISOString().slice(0, 10) : r.end;
+  const start = monthStart > r.start ? monthStart : r.start;
+  const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+  return days(start, end) / days(monthStart, next.toISOString().slice(0, 10));
+}
+
 function points(r: DateRange, g: Granularity): Point[] {
   return g === 'MONTHLY'
-    ? monthStarts(r).map((date) => ({ date, amount: round2(monthAmount(date)) }))
+    ? monthStarts(r).map((date) => ({ date, amount: round2(monthAmount(date) * coverage(date, r)) }))
     : daysIn(r).map((date) => ({ date, amount: round2(dayAmount(date)) }));
 }
 
@@ -107,6 +117,12 @@ export function createDemoSource(): DataSource {
     groupBy: async (r, by: GroupKey, g: Granularity = 'MONTHLY') =>
       grouped(r, g, SHARES[by.type === 'TAG' ? `TAG:${by.key}` : by.key] ?? [['Otros', 1]]),
     environmentCosts: async (r, g) => grouped(r, g, SHARES.ENV),
+    environmentServices: async (r) => {
+      const total = points(r, 'MONTHLY').reduce((s, p) => s + p.amount, 0);
+      return Object.fromEntries(
+        split(total, SHARES.ENV, 'env').map((e) => [e.key, split(e.amount, SHARES.SERVICE, e.key).slice(0, 8)]),
+      );
+    },
     savingsPlans: async () => ({ utilizationPct: 100, netSavings: 414.58, coveragePct: 80.89 }),
     rightsizing: async () => ({ count: 2, monthlySavings: 45.26 }),
     ec2: async () => EC2,

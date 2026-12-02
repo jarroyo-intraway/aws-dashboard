@@ -137,6 +137,32 @@ export function createAwsSource({ ce, co, cache, budget }: AwsSourceDeps): DataS
         }));
       }),
 
+    environmentServices: (range) =>
+      cached(`envsvc:${range.start}:${range.end}`, CE_TTL, async () => {
+        // CE admite 2 GroupBy: Environment×SERVICE, más environment×SERVICE solo donde Environment no existe.
+        const base = { TimePeriod: { Start: range.start, End: range.end }, Granularity: 'MONTHLY' as const, Metrics: [METRIC] };
+        const upper = await costAndUsage({ ...base, GroupBy: [{ Type: 'TAG', Key: 'Environment' }, { Type: 'DIMENSION', Key: 'SERVICE' }] });
+        const lower = await costAndUsage({
+          ...base,
+          GroupBy: [{ Type: 'TAG', Key: 'environment' }, { Type: 'DIMENSION', Key: 'SERVICE' }],
+          Filter: { Tags: { Key: 'Environment', MatchOptions: ['ABSENT'] } },
+        });
+        const raw = (k = '') => k.slice(k.indexOf('$') + 1);
+        const acc = new Map<string, Array<[string, number]>>();
+        const add = (env: string, svc: string, amount: number) => {
+          if (!acc.has(env)) acc.set(env, []);
+          acc.get(env)!.push([svc, amount]);
+        };
+        for (const r of upper) for (const g of r.Groups ?? []) {
+          const v = raw(g.Keys?.[0]);
+          if (v.trim()) add(resolveEnvironment(v, ''), g.Keys?.[1] || 'Otros', num(g.Metrics?.[METRIC]?.Amount));
+        }
+        for (const r of lower) for (const g of r.Groups ?? []) {
+          add(resolveEnvironment('', raw(g.Keys?.[0])), g.Keys?.[1] || 'Otros', num(g.Metrics?.[METRIC]?.Amount));
+        }
+        return Object.fromEntries([...acc].map(([env, entries]) => [env, mergeSlices(entries)]));
+      }),
+
     savingsPlans: (range) =>
       cached(`sp:${range.start}:${range.end}`, CE_TTL, async () => {
         const tp = { Start: range.start, End: range.end };

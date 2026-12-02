@@ -131,3 +131,29 @@ describe('demo source', () => {
     expect((await d.savingsPlans(R)).utilizationPct).toBeGreaterThan(0);
   });
 });
+
+describe('aws source: environmentServices', () => {
+  it('merges Environment x SERVICE with environment x SERVICE (only where Environment absent)', async () => {
+    const { src, ceC } = mk({
+      GetCostAndUsageCommand: (input: any) =>
+        input.GroupBy[0].Key === 'Environment'
+          ? { ResultsByTime: [{ TimePeriod: { Start: '2026-11-01' }, Groups: [
+              { Keys: ['Environment$dev', 'EC2'], Metrics: amt('10') },
+              { Keys: ['Environment$', 'EC2'], Metrics: amt('99') },
+            ] }] }
+          : { ResultsByTime: [{ TimePeriod: { Start: '2026-11-01' }, Groups: [
+              { Keys: ['environment$qa', 'S3'], Metrics: amt('4') },
+              { Keys: ['environment$DEV', 'EC2'], Metrics: amt('1') },
+              { Keys: ['environment$', 'ELB'], Metrics: amt('7') },
+            ] }] },
+    });
+    const r = await src.environmentServices(R);
+    const second = ceC.send.mock.calls[1][0].input;
+    expect(second.Filter).toEqual({ Tags: { Key: 'Environment', MatchOptions: ['ABSENT'] } });
+    expect(r).toEqual({
+      Desarrollo: [{ key: 'EC2', amount: 11 }],
+      QA: [{ key: 'S3', amount: 4 }],
+      'Sin etiqueta': [{ key: 'ELB', amount: 7 }],
+    });
+  });
+});
