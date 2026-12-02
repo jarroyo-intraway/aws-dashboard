@@ -12,6 +12,8 @@ const Environments = lazy(() => import('./pages/Environments'));
 const Inventory = lazy(() => import('./pages/Inventory'));
 const Optimization = lazy(() => import('./pages/Optimization'));
 const Explorer = lazy(() => import('./pages/Explorer'));
+const Cleanup = lazy(() => import('./pages/Cleanup'));
+const Management = lazy(() => import('./pages/Management'));
 
 const Fallback = () => <Skeleton className="h-96" />;
 
@@ -29,6 +31,8 @@ export default function App() {
                 <Route path="inventario" element={<Inventory />} />
                 <Route path="optimizacion" element={<Optimization />} />
                 <Route path="explorador" element={<Explorer />} />
+                <Route path="limpieza" element={<Cleanup />} />
+                <Route path="gerencia" element={<Management />} />
               </Route>
             </Routes>
           </Suspense>

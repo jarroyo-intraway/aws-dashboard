@@ -30,7 +30,7 @@ export function ErrorState({ message }: { message: string }) {
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
       <div>
         <p className="font-medium">{message}</p>
-        <p className="mt-0.5 text-muted">El resto del tablero sigue disponible. Vuelve a intentarlo con «Actualizar datos».</p>
+        <p className="mt-0.5 text-muted">El resto del tablero sigue disponible. Vuelve a intentarlo con «Actualizar ahora».</p>
       </div>
     </div>
   );

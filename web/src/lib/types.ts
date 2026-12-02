@@ -20,3 +20,17 @@ export interface OptimizationResponse {
   tagging: Section<{ untaggedPct: number; untagged: Money; total: Money }>;
 }
 export interface ExplorerResponse { series: GroupedPoint[]; totals: Slice[] }
+
+export type WasteKind = 'eip' | 'volume' | 'instance' | 'snapshot' | 'loadBalancer' | 'idle';
+export interface WasteFinding { kind: WasteKind; resourceId: string; name: string; reason: string; monthlyCost: Money; command: string }
+export interface CleanupResponse { findings: Section<WasteFinding[]>; totalMonthly: Money; script: string; prompt: string; warnings: string[] }
+export interface ForecastPoint { date: string; mean: Money; low: Money; high: Money }
+export interface Riser { service: string; first: Money; last: Money; delta: Money; deltaPct: number | null }
+export interface Opportunity { id: string; title: string; detail: string; monthly: Money; effort: 'baja' | 'media' | 'alta' }
+export interface InsightsResponse {
+  forecast: Section<{ source: 'aws' | 'propia'; months: ForecastPoint[] }>;
+  history: Section<Point[]>;
+  risers: Section<Riser[]>;
+  opportunities: Section<Opportunity[]>;
+  mtd: Money;
+}

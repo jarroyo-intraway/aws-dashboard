@@ -10,8 +10,12 @@
     "hash-password": "tsx scripts/hash-password.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-cloudwatch": "^3.1183.0",
     "@aws-sdk/client-compute-optimizer": "^3.1183.0",
     "@aws-sdk/client-cost-explorer": "^3.1183.0",
+    "@aws-sdk/client-ec2": "^3.1183.0",
+    "@aws-sdk/client-elastic-load-balancing-v2": "^3.1183.0",
+    "@aws-sdk/client-rds": "^3.1183.0",
     "@hono/node-server": "^2.1.11",
     "bcryptjs": "^3.0.3",
     "hono": "^4.13.23",

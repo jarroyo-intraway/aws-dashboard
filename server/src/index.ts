@@ -7,8 +7,8 @@ import { createApp } from './app.js';
 import { createRuntime } from './sources/factory.js';
 
 const config = loadConfig(process.env);
-const { source, cache, budget } = createRuntime(config);
-const app = createApp({ config, source, cache, budget });
+const { source, inventory, cache, budget } = createRuntime(config);
+const app = createApp({ config, source, inventory, cache, budget });
 
 if (existsSync(config.webDist)) {
   const root = relative(process.cwd(), config.webDist) || '.';

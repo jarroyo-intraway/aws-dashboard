@@ -75,9 +75,9 @@ describe('aws source: cost explorer', () => {
   it('savingsPlans combines utilization and coverage', async () => {
     const { src } = mk({
       GetSavingsPlansUtilizationCommand: () => ({ Total: { Utilization: { UtilizationPercentage: '100' }, Savings: { NetSavings: '414.58' } } }),
-      GetSavingsPlansCoverageCommand: () => ({ SavingsPlansCoverages: [{ Coverage: { CoveragePercentage: '80.9' } }] }),
+      GetSavingsPlansCoverageCommand: () => ({ SavingsPlansCoverages: [{ Coverage: { CoveragePercentage: '80.9', OnDemandCost: '328.84' } }] }),
     });
-    expect(await src.savingsPlans(R)).toEqual({ utilizationPct: 100, netSavings: 414.58, coveragePct: 80.9 });
+    expect(await src.savingsPlans(R)).toEqual({ utilizationPct: 100, netSavings: 414.58, coveragePct: 80.9, onDemandCost: 328.84 });
   });
 });
 
@@ -155,5 +155,24 @@ describe('aws source: environmentServices', () => {
       QA: [{ key: 'S3', amount: 4 }],
       'Sin etiqueta': [{ key: 'ELB', amount: 7 }],
     });
+  });
+});
+
+describe('aws source: forecast', () => {
+  it('maps GetCostForecast monthly results with 80% interval', async () => {
+    const { src, ceC } = mk({
+      GetCostForecastCommand: () => ({
+        ForecastResultsByTime: [
+          { TimePeriod: { Start: '2026-12-03' }, MeanValue: '2700.5', PredictionIntervalLowerBound: '2500', PredictionIntervalUpperBound: '2900' },
+          { TimePeriod: { Start: '2027-01-01' }, MeanValue: '2800', PredictionIntervalLowerBound: '2400', PredictionIntervalUpperBound: '3200' },
+        ],
+      }),
+    });
+    const f = await src.forecast({ start: '2026-12-03', end: '2027-02-01' });
+    expect(ceC.send.mock.calls[0][0].input).toMatchObject({ Metric: 'UNBLENDED_COST', Granularity: 'MONTHLY', PredictionIntervalLevel: 80 });
+    expect(f).toEqual([
+      { date: '2026-12-01', mean: 2700.5, low: 2500, high: 2900 },
+      { date: '2027-01-01', mean: 2800, low: 2400, high: 3200 },
+    ]);
   });
 });

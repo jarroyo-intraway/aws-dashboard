@@ -13,7 +13,8 @@ export interface Ec2Item {
 }
 export interface EbsItem { id: string; type: string; sizeGiB: number; finding: string; monthlySavings?: Money }
 export interface IdleItem { id: string; resourceType: string; finding: string; description: string; monthlySavings: Money }
-export interface SavingsPlansInfo { utilizationPct: number; netSavings: Money; coveragePct: number }
+export interface SavingsPlansInfo { utilizationPct: number; netSavings: Money; coveragePct: number; onDemandCost: Money }
+export interface ForecastPoint { date: string; mean: Money; low: Money; high: Money }
 export interface RightsizingInfo { count: number; monthlySavings: Money }
 
 export interface DataSource {
@@ -25,8 +26,28 @@ export interface DataSource {
   /** Top servicios por ambiente normalizado, sumando todo el rango. */
   environmentServices(range: DateRange): Promise<Record<string, Slice[]>>;
   savingsPlans(range: DateRange): Promise<SavingsPlansInfo>;
+  /** Pronóstico mensual de AWS (intervalo 80 %); el primer mes puede ser parcial. */
+  forecast(range: DateRange): Promise<ForecastPoint[]>;
   rightsizing(): Promise<RightsizingInfo>;
   ec2(): Promise<Ec2Item[]>;
   ebs(): Promise<EbsItem[]>;
   idle(): Promise<IdleItem[]>;
+}
+
+// ---- Inventario directo (EC2, ELBv2, CloudWatch, RDS) ----
+export interface ElasticIp { allocationId: string; publicIp: string; name: string; associated: boolean }
+export interface Volume { id: string; name: string; sizeGiB: number; type: string; state: string; attachedTo: string | null; createTime: string }
+export interface Instance { id: string; name: string; type: string; state: string; launchTime: string; stoppedSince: string | null; environment: string; volumeIds: string[] }
+export interface Snapshot { id: string; sizeGiB: number; startTime: string; description: string }
+export interface LoadBalancer { arn: string; name: string; type: string; createdTime: string; targets: number; traffic14d: number | null }
+export interface RdsInstance { id: string; instanceClass: string; engine: string; status: string }
+
+export interface InventorySource {
+  readonly demo: boolean;
+  eips(): Promise<ElasticIp[]>;
+  volumes(): Promise<Volume[]>;
+  instances(): Promise<Instance[]>;
+  snapshots(): Promise<Snapshot[]>;
+  loadBalancers(): Promise<LoadBalancer[]>;
+  rds(): Promise<RdsInstance[]>;
 }
