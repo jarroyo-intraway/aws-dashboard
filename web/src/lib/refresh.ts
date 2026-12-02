@@ -13,9 +13,12 @@ export function readInterval(raw: string | null): number {
   return raw !== null && REFRESH_OPTIONS.some((o) => o.ms === n) ? n : DEFAULT_REFRESH_MS;
 }
 
-/** ¿Toca pedir datos nuevos a AWS? Solo si está activo, hay datos y pasó el intervalo (y el servidor lo permite). */
-export function shouldRefresh(p: { intervalMs: number; fetchedAt: number | null; now: number; canRefreshAt?: number }): boolean {
-  if (!p.intervalMs || p.fetchedAt === null) return false;
+/**
+ * ¿Toca pedir datos nuevos a AWS? Solo si está activo y pasó el intervalo desde la última
+ * actualización de esta pestaña (y el servidor lo permite).
+ */
+export function shouldRefresh(p: { intervalMs: number; lastAt: number; now: number; canRefreshAt?: number }): boolean {
+  if (!p.intervalMs) return false;
   if (p.canRefreshAt && p.now < p.canRefreshAt) return false;
-  return p.now - p.fetchedAt >= p.intervalMs;
+  return p.now - p.lastAt >= p.intervalMs;
 }

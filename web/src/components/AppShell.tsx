@@ -83,17 +83,21 @@ function DataFreshness() {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
+  // Momento de la última actualización vista por esta pestaña (manual o automática).
+  const [lastAt, setLastAt] = useState(() => Date.now());
   const refresh = useMutation({
     mutationFn: () => api('/api/refresh', { method: 'POST' }),
+    onMutate: () => setLastAt(Date.now()),
     onSettled: () => qc.invalidateQueries(),
   });
   const m = meta.data;
 
-  // Actualización automática: se revisa cada 30 s si ya pasó el intervalo elegido.
+  // Actualización automática: cada 30 s se revisa si ya pasó el intervalo elegido. Un fallo no reintenta
+  // hasta el siguiente intervalo, porque lastAt se mueve al intentar.
   useEffect(() => {
-    if (m && !m.demo && !refresh.isPending && shouldRefresh({ intervalMs, fetchedAt: m.fetchedAt, now, canRefreshAt: m.canRefreshAt })) refresh.mutate();
+    if (m && !m.demo && !refresh.isPending && shouldRefresh({ intervalMs, lastAt, now, canRefreshAt: m.canRefreshAt })) refresh.mutate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now, intervalMs, m?.fetchedAt]);
+  }, [now, intervalMs, lastAt]);
 
   const waitMs = m ? m.canRefreshAt - now : 0;
   const retryAt = refresh.error instanceof ApiError ? (refresh.error.body as { retryAt?: number })?.retryAt : undefined;

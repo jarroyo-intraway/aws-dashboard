@@ -168,3 +168,16 @@ describe('api v2', () => {
     expect(body.forecast.data.months[0].date).toBe('2026-12-01');
   });
 });
+
+describe('api v2: region', () => {
+  it('cleanup commands use the configured region', async () => {
+    const app = createApp({ config: { ...loadConfig({ AWS_DEFAULT_REGION: 'sa-east-1' }), users: 'admin:' + hash }, source: createDemoSource(), inventory: createDemoInventory(), now: () => NOW });
+    const login = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: 'admin', password: 'pw' }) });
+    const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
+    const body = await (await app.request('/api/cleanup', { headers: { cookie } })).json();
+    const cmds: string[] = body.findings.data.map((f: { command: string }) => f.command).filter((c: string) => !c.startsWith('#'));
+    expect(cmds.length).toBeGreaterThan(0);
+    expect(cmds.every((c) => c.includes('--region sa-east-1'))).toBe(true);
+    expect(body.script).toContain('(sa-east-1)');
+  });
+});

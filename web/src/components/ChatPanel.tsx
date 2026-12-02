@@ -18,7 +18,14 @@ const SUGGESTIONS = [
 function Markdown({ text }: { text: string }) {
   return (
     <div className="chat-md space-y-2 text-sm leading-relaxed [&_li]:ml-4 [&_ol]:list-decimal [&_table]:w-full [&_table]:text-xs [&_td]:border-b [&_td]:border-line [&_td]:py-1 [&_td]:pr-2 [&_th]:pr-2 [&_th]:text-left [&_ul]:list-disc">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+      {/* Sin imágenes ni enlaces externos: el texto del modelo podría intentar filtrar datos a otro sitio. */}
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        disallowedElements={['img']}
+        components={{ a: ({ children, href }) => (href?.startsWith('/') ? <a href={href} className="underline">{children}</a> : <span>{children}</span>) }}
+      >
+        {text}
+      </ReactMarkdown>
     </div>
   );
 }

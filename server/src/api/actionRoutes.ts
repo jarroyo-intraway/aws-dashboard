@@ -6,13 +6,13 @@ import { linearForecast, serviceRisers, savingsOpportunities } from '../domain/f
 import { UNTAGGED } from '../domain/environments.js';
 import { settle } from './settle.js';
 
-interface Deps { source: DataSource; inventory: InventorySource; now: () => Date }
+interface Deps { source: DataSource; inventory: InventorySource; now: () => Date; region: string }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const monthStart = (y: number, m: number) => iso(new Date(Date.UTC(y, m, 1)));
 
 /** Reúne inventario + ociosos y aplica las reglas de desperdicio; las fuentes que fallan se listan en warnings. */
-export async function collectWaste({ source, inventory, now }: Deps) {
+export async function collectWaste({ source, inventory, now, region }: Deps) {
   const parts = {
     eips: { label: 'IPs elásticas', p: settle(inventory.eips()) },
     volumes: { label: 'Volúmenes EBS', p: settle(inventory.volumes()) },
@@ -35,7 +35,7 @@ export async function collectWaste({ source, inventory, now }: Deps) {
     loadBalancers: await get('loadBalancers'),
     idle: await get('idle'),
   };
-  const findings: WasteFinding[] = findWaste(input, now());
+  const findings: WasteFinding[] = findWaste(input, now(), region);
   return { findings, warnings, volumes: input.volumes, allFailed: warnings.length === Object.keys(parts).length };
 }
 
@@ -50,8 +50,8 @@ export function actionRoutes(deps: Deps) {
     return c.json({
       findings: allFailed ? { error: 'No se pudo leer el inventario de AWS' } : { data: findings },
       totalMonthly,
-      script: buildCleanupScript(findings, t),
-      prompt: buildClaudePrompt(findings, t),
+      script: buildCleanupScript(findings, t, deps.region),
+      prompt: buildClaudePrompt(findings, t, deps.region),
       warnings,
     });
   });

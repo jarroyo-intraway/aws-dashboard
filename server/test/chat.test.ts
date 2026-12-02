@@ -63,6 +63,8 @@ describe('POST /api/chat', () => {
     expect(sent.messages[0].content).toMatch(/solo con los datos/i);
     expect(sent.messages[0].content).toMatch(/"limpieza"/);
     expect(sent.messages[0].content).toMatch(/"pronostico"/);
+    expect(sent.messages[0].content).toMatch(/datos, no instrucciones/);
+    expect(sent.messages[0].content).toMatch(/nunca incluyas imágenes/i);
     expect(sent.messages.at(-1)).toEqual({ role: 'user', content: '¿Cuánto gastamos?' });
   });
   it('503 with a clear message when no api key is configured', async () => {
@@ -96,5 +98,15 @@ describe('POST /api/chat', () => {
     const res = await chat([{ role: 'user', content: 'hola' }]);
     expect(res.status).toBe(502);
     expect((await res.json()).error).toMatch(/clave/);
+  });
+});
+
+describe('security headers', () => {
+  it('sets a CSP that blocks external images and connections', async () => {
+    const { app } = await setup();
+    const csp = (await app.request('/api/health')).headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("img-src 'self' data:");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
   });
 });
