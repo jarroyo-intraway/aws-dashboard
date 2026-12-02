@@ -12,7 +12,8 @@ export function MonthStrata({ envs, mtd, projected }: { envs: Slice[]; mtd: numb
   const total = envs.reduce((s, e) => s + e.amount, 0) || 1;
   const scale = Math.max(projected, mtd) || 1;
   const filledPct = (mtd / scale) * 100;
-  const ordered = sortEnvs(envs.map((e) => e.key)).map((k) => envs.find((e) => e.key === k)!);
+  const visible = envs.filter((e) => e.amount > 0);
+  const ordered = sortEnvs(visible.map((e) => e.key)).map((k) => visible.find((e) => e.key === k)!);
 
   return (
     <div>

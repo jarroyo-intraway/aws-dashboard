@@ -28,8 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async logout() {
       await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
-      qc.clear();
+      // Primero se marca la sesión como cerrada (RequireAuth redirige) y luego se descarta el resto de datos.
       qc.setQueryData(['me'], null);
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
     },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
