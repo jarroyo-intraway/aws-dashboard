@@ -1,0 +1,133 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createAwsSource } from '../src/sources/aws.js';
+import { createDemoSource } from '../src/sources/demo.js';
+import { createCache } from '../src/cache/cache.js';
+import { createBudget, BudgetExceededError } from '../src/cache/budget.js';
+
+type Handler = (input: any) => any;
+const client = (handlers: Record<string, Handler>) => ({
+  send: vi.fn(async (cmd: any) => {
+    const h = handlers[cmd.constructor.name];
+    if (!h) throw new Error(`unexpected ${cmd.constructor.name}`);
+    return h(cmd.input);
+  }),
+});
+const mk = (ce: Record<string, Handler> = {}, co: Record<string, Handler> = {}, limit = 300) => {
+  const ceC = client(ce);
+  const coC = client(co);
+  const src = createAwsSource({ ce: ceC as any, co: coC as any, cache: createCache(), budget: createBudget({ limit }) });
+  return { src, ceC, coC };
+};
+const R = { start: '2026-11-01', end: '2026-12-01' };
+const amt = (n: string | undefined) => ({ UnblendedCost: n === undefined ? undefined : { Amount: n, Unit: 'USD' } });
+
+describe('aws source: cost explorer', () => {
+  it('monthly maps totals and treats missing amount as 0', async () => {
+    const { src } = mk({
+      GetCostAndUsageCommand: () => ({
+        ResultsByTime: [
+          { TimePeriod: { Start: '2026-10-01' }, Total: amt('10.5') },
+          { TimePeriod: { Start: '2026-11-01' }, Total: amt(undefined) },
+        ],
+      }),
+    });
+    expect(await src.monthly(R)).toEqual([{ date: '2026-10-01', amount: 10.5 }, { date: '2026-11-01', amount: 0 }]);
+  });
+  it('empty ResultsByTime -> []', async () => {
+    const { src } = mk({ GetCostAndUsageCommand: () => ({ ResultsByTime: [] }) });
+    expect(await src.daily(R)).toEqual([]);
+  });
+  it('groupBy strips TAG prefix, paginates and sorts desc', async () => {
+    const { src, ceC } = mk({
+      GetCostAndUsageCommand: (input: any) =>
+        input.NextPageToken
+          ? { ResultsByTime: [{ TimePeriod: { Start: '2026-11-01' }, Groups: [{ Keys: ['Project$b'], Metrics: amt('5') }] }] }
+          : { NextPageToken: 't', ResultsByTime: [{ TimePeriod: { Start: '2026-11-01' }, Groups: [{ Keys: ['Project$a'], Metrics: amt('2') }, { Keys: ['Project$'], Metrics: amt('1') }] }] },
+    });
+    const r = await src.groupBy(R, { type: 'TAG', key: 'Project' });
+    expect(ceC.send).toHaveBeenCalledTimes(2);
+    expect(r).toEqual([{ date: '2026-11-01', groups: [{ key: 'b', amount: 5 }, { key: 'a', amount: 2 }, { key: 'Sin etiqueta', amount: 1 }] }]);
+  });
+  it('environmentCosts merges Environment/environment and normalizes', async () => {
+    const { src, ceC } = mk({
+      GetCostAndUsageCommand: () => ({
+        ResultsByTime: [{
+          TimePeriod: { Start: '2026-11-01' },
+          Groups: [
+            { Keys: ['Environment$dev', 'environment$'], Metrics: amt('10') },
+            { Keys: ['Environment$', 'environment$qa'], Metrics: amt('20') },
+            { Keys: ['Environment$QA', 'environment$qa'], Metrics: amt('5') },
+            { Keys: ['Environment$DEV', 'environment$'], Metrics: amt('1') },
+            { Keys: ['Environment$', 'environment$'], Metrics: amt('3') },
+          ],
+        }],
+      }),
+    });
+    const r = await src.environmentCosts(R, 'MONTHLY');
+    expect(ceC.send.mock.calls[0][0].input.GroupBy).toEqual([{ Type: 'TAG', Key: 'Environment' }, { Type: 'TAG', Key: 'environment' }]);
+    expect(r[0].groups).toEqual([{ key: 'QA', amount: 25 }, { key: 'Desarrollo', amount: 11 }, { key: 'Sin etiqueta', amount: 3 }]);
+  });
+  it('budget exhausted -> BudgetExceededError without calling AWS', async () => {
+    const { src, ceC } = mk({ GetCostAndUsageCommand: () => ({ ResultsByTime: [] }) }, {}, 0);
+    await expect(src.monthly(R)).rejects.toBeInstanceOf(BudgetExceededError);
+    expect(ceC.send).not.toHaveBeenCalled();
+  });
+  it('savingsPlans combines utilization and coverage', async () => {
+    const { src } = mk({
+      GetSavingsPlansUtilizationCommand: () => ({ Total: { Utilization: { UtilizationPercentage: '100' }, Savings: { NetSavings: '414.58' } } }),
+      GetSavingsPlansCoverageCommand: () => ({ SavingsPlansCoverages: [{ Coverage: { CoveragePercentage: '80.9' } }] }),
+    });
+    expect(await src.savingsPlans(R)).toEqual({ utilizationPct: 100, netSavings: 414.58, coveragePct: 80.9 });
+  });
+});
+
+describe('aws source: compute optimizer', () => {
+  it('ec2 maps cpu/mem max, state, recommended type and savings', async () => {
+    const { src } = mk({}, {
+      GetEC2InstanceRecommendationsCommand: () => ({
+        instanceRecommendations: [{
+          instanceArn: 'arn:aws:ec2:us-east-1:1:instance/i-1', currentInstanceType: 'm6i.large', finding: 'OVER_PROVISIONED', instanceState: 'running',
+          utilizationMetrics: [{ name: 'CPU', statistic: 'MAXIMUM', value: 12.5 }, { name: 'MEMORY', statistic: 'MAXIMUM', value: 5.4 }],
+          recommendationOptions: [{ instanceType: 't3.medium', rank: 1, savingsOpportunity: { estimatedMonthlySavings: { value: 30.2 } } }],
+        }],
+      }),
+    });
+    expect(await src.ec2()).toEqual([{ id: 'i-1', name: 'i-1', type: 'm6i.large', state: 'running', finding: 'OVER_PROVISIONED', cpuMax: 12.5, memMax: 5.4, recommendedType: 't3.medium', monthlySavings: 30.2 }]);
+  });
+  it('ebs maps configuration', async () => {
+    const { src } = mk({}, {
+      GetEBSVolumeRecommendationsCommand: () => ({
+        volumeRecommendations: [{ volumeArn: 'arn:aws:ec2:us-east-1:1:volume/vol-1', currentConfiguration: { volumeType: 'gp2', volumeSize: 5 }, finding: 'NotOptimized',
+          volumeRecommendationOptions: [{ rank: 1, savingsOpportunity: { estimatedMonthlySavings: { value: 0.1 } } }] }],
+      }),
+    });
+    expect(await src.ebs()).toEqual([{ id: 'vol-1', type: 'gp2', sizeGiB: 5, finding: 'NotOptimized', monthlySavings: 0.1 }]);
+  });
+  it('idle maps savings and sorts by savings desc', async () => {
+    const { src } = mk({}, {
+      GetIdleRecommendationsCommand: () => ({
+        idleRecommendations: [
+          { resourceId: 'a', resourceType: 'EBSVolume', finding: 'Unattached', findingDescription: 'x', savingsOpportunity: { estimatedMonthlySavings: { value: 1 } } },
+          { resourceId: 'b', resourceType: 'DynamoDBTable', finding: 'Idle', findingDescription: 'y', savingsOpportunity: { estimatedMonthlySavings: { value: 4 } } },
+        ],
+      }),
+    });
+    expect((await src.idle()).map((i) => [i.id, i.monthlySavings])).toEqual([['b', 4], ['a', 1]]);
+  });
+});
+
+describe('demo source', () => {
+  it('returns non-empty data of the right shape', async () => {
+    const d = createDemoSource();
+    expect(d.demo).toBe(true);
+    const r = { start: '2025-12-01', end: '2026-12-03' };
+    expect((await d.monthly(r)).length).toBe(13);
+    expect((await d.daily({ start: '2026-11-02', end: '2026-12-03' })).length).toBe(31);
+    expect((await d.environmentCosts(R, 'MONTHLY'))[0].groups.length).toBeGreaterThan(2);
+    expect((await d.groupBy(R, { type: 'DIMENSION', key: 'SERVICE' }))[0].groups[0].amount).toBeGreaterThan(0);
+    expect((await d.ec2()).length).toBe(5);
+    expect((await d.ebs()).length).toBeGreaterThan(10);
+    expect((await d.idle()).length).toBeGreaterThan(5);
+    expect((await d.savingsPlans(R)).utilizationPct).toBeGreaterThan(0);
+  });
+});

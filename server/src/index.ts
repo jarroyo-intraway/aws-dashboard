@@ -4,11 +4,11 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { loadConfig } from './config.js';
 import { createApp } from './app.js';
-import { createSource } from './sources/factory.js';
+import { createRuntime } from './sources/factory.js';
 
 const config = loadConfig(process.env);
-const source = createSource(config);
-const app = createApp({ config, source });
+const { source, cache, budget } = createRuntime(config);
+const app = createApp({ config, source, cache, budget });
 
 if (existsSync(config.webDist)) {
   const root = relative(process.cwd(), config.webDist) || '.';

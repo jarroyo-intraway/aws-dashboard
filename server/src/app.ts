@@ -2,10 +2,14 @@ import { Hono } from 'hono';
 import type { Config } from './config.js';
 import type { DataSource } from './sources/types.js';
 import { authRoutes } from './auth/routes.js';
+import { createCache, type Cache } from './cache/cache.js';
+import { createBudget, type Budget } from './cache/budget.js';
 
 export interface AppDeps {
   config: Config;
   source: DataSource;
+  cache?: Cache;
+  budget?: Budget;
   now?: () => Date;
 }
 

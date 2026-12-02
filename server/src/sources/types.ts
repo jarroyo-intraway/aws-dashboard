@@ -8,7 +8,7 @@ export type Granularity = 'MONTHLY' | 'DAILY';
 export interface GroupKey { type: 'DIMENSION' | 'TAG'; key: string }
 
 export interface Ec2Item {
-  id: string; name: string; type: string; finding: string;
+  id: string; name: string; type: string; state?: string; finding: string;
   cpuMax?: number; memMax?: number; recommendedType?: string; monthlySavings?: Money;
 }
 export interface EbsItem { id: string; type: string; sizeGiB: number; finding: string; monthlySavings?: Money }
