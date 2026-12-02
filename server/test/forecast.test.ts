@@ -59,6 +59,8 @@ describe('savingsOpportunities', () => {
     expect(ops.find((o) => o.id === 'gp3')!.monthly).toBe(10);
     expect(ops.find((o) => o.id === 'savingsPlans')!.monthly).toBeCloseTo(66, 0);
     expect(ops.find((o) => o.id === 'tagging')!.monthly).toBe(0);
+    expect(ops.find((o) => o.id === 'tagging')!.detail).toContain('US$1.000,00 al mes (36 %)');
+    expect(ops.find((o) => o.id === 'savingsPlans')!.detail).toContain('El 20 % del cómputo');
     const none = savingsOpportunities({ wasteMonthly: 0, wasteCount: 0, gp2GiB: 0, rightsizingMonthly: 0, spCoveragePct: 100, onDemandEligibleMonthly: 0, untaggedMonthly: 0, untaggedPct: 0 });
     expect(none).toEqual([]);
   });

@@ -5,6 +5,8 @@ export interface Riser { service: string; first: Money; last: Money; delta: Mone
 export interface Opportunity { id: string; title: string; detail: string; monthly: Money; effort: 'baja' | 'media' | 'alta' }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const usd = (n: number) => `US$${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const pct = (n: number) => `${n.toLocaleString('es-AR', { maximumFractionDigits: 1 })} %`;
 const Z80 = 1.2816; // intervalo de confianza del 80 %, igual que el pronóstico de AWS
 
 function addMonths(date: string, n: number): string {
@@ -71,13 +73,13 @@ export function savingsOpportunities(i: OpportunityInput): Opportunity[] {
     ops.push({ id: 'waste', title: 'Eliminar recursos sin uso', detail: `${i.wasteCount} recursos detectados en Limpieza: IPs sueltas, discos sin adjuntar, load balancers vacíos.`, monthly: r2(i.wasteMonthly), effort: 'baja' });
   // Un Compute Savings Plan a 1 año ahorra ~20 % sobre el gasto bajo demanda elegible que aún no cubre.
   if (i.onDemandEligibleMonthly > 0 && i.spCoveragePct < 95)
-    ops.push({ id: 'savingsPlans', title: 'Ampliar el Savings Plan', detail: `El ${r2(100 - i.spCoveragePct)} % del cómputo elegible se paga a precio bajo demanda.`, monthly: r2(i.onDemandEligibleMonthly * 0.2), effort: 'media' });
+    ops.push({ id: 'savingsPlans', title: 'Ampliar el Savings Plan', detail: `El ${pct(100 - i.spCoveragePct)} del cómputo elegible se paga a precio bajo demanda.`, monthly: r2(i.onDemandEligibleMonthly * 0.2), effort: 'media' });
   if (i.rightsizingMonthly > 0)
     ops.push({ id: 'rightsizing', title: 'Ajustar el tamaño de instancias', detail: 'Instancias sobredimensionadas según Cost Explorer y Compute Optimizer.', monthly: r2(i.rightsizingMonthly), effort: 'media' });
   if (i.gp2GiB > 0)
-    ops.push({ id: 'gp3', title: 'Migrar discos gp2 a gp3', detail: `${i.gp2GiB} GiB en gp2: gp3 cuesta 20 % menos y rinde igual o mejor, sin detener nada.`, monthly: r2(i.gp2GiB * 0.02), effort: 'baja' });
+    ops.push({ id: 'gp3', title: 'Migrar discos gp2 a gp3', detail: `${i.gp2GiB.toLocaleString('es-AR')} GiB en gp2: gp3 cuesta 20 % menos y rinde igual o mejor, sin detener nada.`, monthly: r2(i.gp2GiB * 0.02), effort: 'baja' });
   ops.sort((a, b) => b.monthly - a.monthly);
   if (i.untaggedPct > 10)
-    ops.push({ id: 'tagging', title: 'Etiquetar recursos con su ambiente', detail: `US$${r2(i.untaggedMonthly)} al mes (${r2(i.untaggedPct)} %) no tienen tag Environment: sin dueño claro nadie los optimiza.`, monthly: 0, effort: 'media' });
+    ops.push({ id: 'tagging', title: 'Etiquetar recursos con su ambiente', detail: `${usd(i.untaggedMonthly)} al mes (${pct(i.untaggedPct)}) no tienen tag Environment: sin dueño claro nadie los optimiza.`, monthly: 0, effort: 'media' });
   return ops;
 }

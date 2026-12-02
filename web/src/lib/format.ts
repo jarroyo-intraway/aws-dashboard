@@ -50,3 +50,10 @@ const SERVICE_ALIASES: Record<string, string> = {
 export function shortService(name: string): string {
   return SERVICE_ALIASES[name] ?? name.replace(/^(Amazon|AWS)\s+/, '').replace(/\s*\(Amazon Bedrock Edition\)/, ' (Bedrock)');
 }
+
+export function formatDateTime(ms: number, timeZone?: string): string {
+  const d = new Date(ms);
+  const date = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(d).replace('.', '').replace(/ de /g, ' ');
+  const time = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone }).format(d);
+  return `${date}, ${time}`;
+}

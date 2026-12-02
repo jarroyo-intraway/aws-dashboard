@@ -33,7 +33,7 @@ async function newPage() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !/status of (401|503)/.test(m.text()) && errors.push(m.text()));
   return { page, errors };
 }
 async function login(page, password = 'demo1234') {
@@ -71,6 +71,8 @@ test('login válido y navegación por las seis secciones sin errores', async () 
     ['/inventario', 'Volúmenes EBS'],
     ['/optimizacion', 'Recursos ociosos'],
     ['/explorador', 'Detalle'],
+    ['/limpieza', 'Copiar prompt para Claude'],
+    ['/gerencia', 'Plan de ahorro'],
   ];
   for (const [path, text] of checks) {
     await page.goto(BASE + path);
@@ -78,6 +80,13 @@ test('login válido y navegación por las seis secciones sin errores', async () 
     assert.equal(await page.getByRole('alert').count(), 0, `alertas en ${path}`);
   }
   await page.getByText('Demo', { exact: true }).waitFor();
+  assert.equal(await page.locator('select[title^="Cada cuánto"]').inputValue(), String(12 * 3_600_000), 'actualización por defecto cada 12 h');
+
+  // Sin clave de IA el chat avisa qué falta, sin romper la página.
+  await page.getByRole('button', { name: 'Preguntar a la IA' }).click();
+  await page.getByRole('button', { name: /eliminar hoy/ }).click();
+  await page.getByRole('alert').filter({ hasText: 'GROQ_API_KEY' }).waitFor();
+  await page.getByRole('button', { name: 'Cerrar asistente' }).click();
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).first().click();
   await page.waitForURL(/\/login/);
