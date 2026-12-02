@@ -30,3 +30,21 @@ export interface DataSource {
   ebs(): Promise<EbsItem[]>;
   idle(): Promise<IdleItem[]>;
 }
+
+// ---- Inventario directo (EC2, ELBv2, CloudWatch, RDS) ----
+export interface ElasticIp { allocationId: string; publicIp: string; name: string; associated: boolean }
+export interface Volume { id: string; name: string; sizeGiB: number; type: string; state: string; attachedTo: string | null; createTime: string }
+export interface Instance { id: string; name: string; type: string; state: string; launchTime: string; stoppedSince: string | null; environment: string; volumeIds: string[] }
+export interface Snapshot { id: string; sizeGiB: number; startTime: string; description: string }
+export interface LoadBalancer { arn: string; name: string; type: string; createdTime: string; targets: number; traffic14d: number | null }
+export interface RdsInstance { id: string; instanceClass: string; engine: string; status: string }
+
+export interface InventorySource {
+  readonly demo: boolean;
+  eips(): Promise<ElasticIp[]>;
+  volumes(): Promise<Volume[]>;
+  instances(): Promise<Instance[]>;
+  snapshots(): Promise<Snapshot[]>;
+  loadBalancers(): Promise<LoadBalancer[]>;
+  rds(): Promise<RdsInstance[]>;
+}
